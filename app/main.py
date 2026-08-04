@@ -1,19 +1,25 @@
 from fastapi import FastAPI
 
+from app.core.config import settings
+
 app = FastAPI(
-    title="AI Debugging Assistant",
-    version="1.0.0",
-    description="AI-powered debugging assistant for logs, stack traces, and API errors."
+    title=settings.APP_NAME,
+    version=settings.APP_VERSION,
 )
+
 
 @app.get("/")
 async def root():
     return {
-        "message": "Welcome to AI Debugging Assistant 🚀"
+        "application": settings.APP_NAME,
+        "version": settings.APP_VERSION,
+        "environment": settings.APP_ENV,
     }
+
 
 @app.get("/health")
 async def health():
     return {
-        "status": "healthy"
+        "status": "healthy",
+        "debug": settings.DEBUG,
     }
