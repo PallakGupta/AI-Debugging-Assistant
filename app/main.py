@@ -1,5 +1,6 @@
 from fastapi import FastAPI
 
+from app.api.v1.router import api_router
 from app.core.config import settings
 
 app = FastAPI(
@@ -7,19 +8,19 @@ app = FastAPI(
     version=settings.APP_VERSION,
 )
 
+app.include_router(api_router)
+
 
 @app.get("/")
 async def root():
     return {
         "application": settings.APP_NAME,
         "version": settings.APP_VERSION,
-        "environment": settings.APP_ENV,
     }
 
 
 @app.get("/health")
 async def health():
     return {
-        "status": "healthy",
-        "debug": settings.DEBUG,
+        "status": "healthy"
     }

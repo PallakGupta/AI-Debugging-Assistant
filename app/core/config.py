@@ -11,6 +11,9 @@ class Settings(BaseSettings):
     PORT: int
 
     SECRET_KEY: str
+    
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
+    ALGORITHM: str = "HS256"
 
     DATABASE_URL: str
 
