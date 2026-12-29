@@ -54,6 +54,7 @@ function signOut() {
     "history",
     "projects",
     "input",
+    "comparison",
     "matches",
     "reason",
     "fix",
@@ -422,6 +423,14 @@ $("editor").onkeydown = (e) => {
 };
 function showGuidance(row) {
   const g = row.guidance;
+  const result = g?.arithmetic_check;
+  const message = $("comparison");
+  message.textContent = result?.status === "mismatch"
+    ? "Check the example. The formula gives " + result.actual + ", but the suggested test expects " + result.expected + "."
+    : result?.status === "match"
+      ? "The formula agrees with this example (" + result.actual + ")."
+      : "This example could not be checked automatically.";
+  message.style.fontWeight = result?.status === "mismatch" ? "700" : "400";
   for (const [id, section] of [
     ["patch", "change"],
     ["check", "test"],

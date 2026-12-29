@@ -15,6 +15,7 @@ root_cause: cite a relevant expression, exception or line and explain the failur
 suggested_fix: one actionable next step. State assumptions.
 patch: minimal corrected code only, preserving names, or empty if insufficient evidence.
 check: one safe, specific regression test with input and expected result. Never claim it ran.
+For a simple numeric Python function, format check as Call function_name(arguments) and expect 123.45 with the actual function name, literal inputs, and calculated expected value.
 question: if information is missing, ask one focused follow-up, otherwise empty.
 Never invent files, secrets, stack frames or test results. If uncertain, say so.
 Current debugging input follows as JSON:

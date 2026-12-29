@@ -1,7 +1,9 @@
 from typing import Literal
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, computed_field
+
+from app.ai.arithmetic_check import compare
 
 
 class AnalysisRequest(BaseModel):
@@ -30,6 +32,11 @@ class Guidance(BaseModel):
     check: str
     question: str
     elapsed_ms: int
+
+    @computed_field
+    @property
+    def arithmetic_check(self) -> dict[str, str]:
+        return compare(self.patch, self.check)
 
 
 class Feedback(BaseModel):
