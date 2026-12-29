@@ -395,3 +395,85 @@ dialog {
     font-size: 16px;
   }
 }
+
+#editor textarea,
+#patch {
+  font:
+    14px/1.65 Consolas,
+    monospace;
+  background: #f8f8f8;
+  padding: 16px;
+}
+#editor details label {
+  display: block;
+  margin-top: 12px;
+}
+#editor summary {
+  color: #555;
+  font-size: 14px;
+}
+#votes {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 24px;
+  padding: 14px;
+  background: #f5f5f5;
+  border-radius: 10px;
+}
+#votes button[aria-pressed="true"] {
+  background: #111;
+  color: white;
+}
+#patch {
+  overflow: auto;
+  border-radius: 10px;
+  margin-top: 12px;
+  white-space: pre;
+}
+#change,
+#retry,
+#answer {
+  margin-top: 16px;
+}
+#change h3 {
+  margin: 0;
+}
+#related small {
+  display: block;
+}
+#history button:hover,
+#history button[aria-current="true"] {
+  border-radius: 8px;
+  background: #eaeaea;
+}
+#projects {
+  max-width: 100%;
+}
+@media (max-width: 760px) {
+  aside {
+    display: contents;
+  }
+  aside > label {
+    order: -1;
+  }
+  #meta {
+    display: none;
+  }
+  .layout > div {
+    order: 0;
+  }
+  aside > .bar,
+  #history,
+  #more {
+    order: 1;
+  }
+  #history {
+    max-height: 300px;
+    margin: 0;
+  }
+  .layout {
+    gap: 12px;
+  }
+}

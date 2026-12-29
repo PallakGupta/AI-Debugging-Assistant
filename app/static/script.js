@@ -41,6 +41,10 @@ function authMode(create) {
 
 function signOut() {
   token = "";
+  $("patch").textContent =
+    $("check").textContent =
+    $("question").textContent =
+      "";
   projects = [];
   current = null;
   $("dialog").close();
@@ -154,6 +158,8 @@ $("auth").onsubmit = action(async () => {
 
 async function loadProjects(selected) {
   projects = await api("/projects");
+  if (!projects.length)
+    projects = [{ id: 0, name: "Quick fixes", language: "Auto" }];
   $("projects").replaceChildren(
     ...projects.map((p) => new Option(p.name, p.id)),
   );
@@ -168,7 +174,7 @@ function openProject() {
   $("projectError").textContent = "";
   $("dialog").showModal();
 }
-$("first").onclick = $("newProject").onclick = openProject;
+$("newProject").onclick = openProject;
 $("close").onclick = () => $("dialog").close();
 $("projectForm").onsubmit = action(async () => {
   if (!value("projectName") || !value("projectLanguage"))
@@ -193,18 +199,19 @@ function editor() {
   $("editor").reset();
   $("editor").querySelector("details").open = false;
   if (project) {
-    $("language").value = project.language;
+    $("language").value = project.language === "Auto" ? "" : project.language;
     $("framework").value = project.framework || "";
     $("meta").textContent = [project.language, project.framework]
       .filter(Boolean)
       .join(" · ");
   }
+  detect();
   markSelected();
 }
 
 async function switchProject() {
   editor();
-  if (projects.length) await historyPage();
+  await historyPage();
 }
 $("projects").onchange = action(switchProject);
 $("clear").onclick = $("back").onclick = () => {
@@ -220,8 +227,9 @@ $("example").onclick = () => {
   editor();
   $("language").value = "Python";
   $("framework").value = "";
-  $("trace").value = "KeyError: 'email'";
-  $("code").value = "employee = {'name': 'Rahul'}\nprint(employee['email'])";
+  $("trace").value =
+    "employee = {'name': 'Rahul'}\nprint(employee['email'])\n\nKeyError: 'email'";
+  detect();
 };
 
 function markSelected() {
@@ -247,6 +255,10 @@ async function historyPage(append = false) {
     $("history").replaceChildren();
     $("more").hidden = true;
   }
+  if (!projectId()) {
+    $("history").textContent = "Your first fix will be saved here.";
+    return;
+  }
   const rows = await api(
     "/analysis/history/" +
       projectId() +
@@ -264,7 +276,14 @@ async function historyPage(append = false) {
     );
     button.append(
       element("small", "#" + row.id + " · " + date.toLocaleString()),
-      element("span", row.summary),
+      element(
+        "span",
+        (row.outcome === "worked"
+          ? "✓ Worked · "
+          : row.outcome === "failed"
+            ? "Failed · "
+            : "") + row.summary,
+      ),
     );
     $("history").append(button);
     offset++;
@@ -294,30 +313,25 @@ function display(row) {
     if (row[field])
       $("input").append(element("b", label), element("pre", row[field]));
   }
-  // The history endpoint does not return retrieval metadata.
-  $("related").hidden = !row.rag_status;
-  $("matches").replaceChildren();
-  if (row.similar_sessions?.length) {
-    for (const id of row.similar_sessions)
-      $("matches").append(sessionButton(id, "View #" + id));
-  } else {
-    $("matches").textContent =
-      {
-        empty: "This project has no previous cases.",
-        unavailable: "Search was unavailable for this analysis.",
-        no_match: "No similar errors found.",
-      }[row.rag_status] || "";
-  }
+  showGuidance(row);
   markSelected();
   $("result").focus();
   $("result").scrollIntoView({ block: "nearest" });
 }
 $("editor").onsubmit = action(async () => {
-  if (!value("trace") || !value("language"))
-    throw Error("Enter a language and an error message.");
+  if (!value("trace")) throw Error("Paste a problem to debug.");
+  if (!projectId()) {
+    const created = await api("/projects", {
+      name: "Quick fixes",
+      language: "Auto",
+    });
+    projects = [created];
+    $("projects").replaceChildren(new Option(created.name, created.id));
+  }
   const input = {
     project_id: projectId(),
-    language: value("language"),
+    language: value("language") || "Auto",
+    mode: value("mode"),
     framework: optional("framework"),
     stack_trace: value("trace"),
     code: value("code") ? $("code").value : null,
@@ -329,7 +343,7 @@ $("editor").onsubmit = action(async () => {
     display({ ...input, ...result });
     await historyPage();
   } finally {
-    $("run").textContent = "Analyze error →";
+    $("run").textContent = "Find a fix →";
   }
 });
 $("reuse").onclick = () => {
@@ -344,7 +358,11 @@ $("reuse").onclick = () => {
   ]) {
     $(id).value = row[key] || "";
   }
-  $("editor").querySelector("details").open = !!row.logs;
+  $("editor").querySelector("details").open = !!(row.logs || row.code);
+  $("language").dataset.manual = "1";
+  $("framework").dataset.manual = "1";
+  $("mode").value = row.guidance?.mode || "feedback";
+  detect();
   $("trace").focus();
 };
 $("delete").onclick = action(async () => {
@@ -359,3 +377,127 @@ $("delete").onclick = action(async () => {
   notify("Session deleted");
   await historyPage();
 });
+
+function detect() {
+  const t = value("trace");
+  const errors = t.match(/\b[A-Za-z_]\w*(?:Error|Exception)\b/g);
+  let lang =
+    /Traceback \(most recent call last\)|^\s*(def |from \w+ import |print\()|\b(KeyError|ZeroDivisionError|IndexError|IndentationError)\b/m.test(
+      t,
+    )
+      ? "Python"
+      : /\b(console\.log|const |let |ReferenceError)|\.js:\d+/.test(t)
+        ? "JavaScript"
+        : /java\.lang\.|public static void main/.test(t)
+          ? "Java"
+          : "";
+  const project = projects.find((p) => p.id === projectId());
+  if (!$("language").dataset.manual) {
+    $("language").value =
+      lang || (project?.language === "Auto" ? "" : project?.language || "");
+    if (!$("framework").dataset.manual)
+      $("framework").value =
+        lang && lang.toLowerCase() !== project?.language.toLowerCase()
+          ? ""
+          : project?.framework || "";
+  }
+  $("detected").textContent = [value("language") || "Auto", errors?.at(-1)]
+    .filter(Boolean)
+    .join(" · ");
+}
+$("trace").oninput = detect;
+for (const id of ["language", "framework"])
+  $(id).oninput = () => {
+    $(id).dataset.manual = "1";
+    detect();
+  };
+$("editor").addEventListener("reset", () => {
+  for (const id of ["language", "framework"]) delete $(id).dataset.manual;
+});
+$("editor").onkeydown = (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+    e.preventDefault();
+    $("editor").requestSubmit();
+  }
+};
+function showGuidance(row) {
+  const g = row.guidance;
+  for (const [id, section] of [
+    ["patch", "change"],
+    ["check", "test"],
+    ["question", "ask"],
+  ]) {
+    $(id).textContent = g?.[id] || "";
+    $(section).hidden = !g?.[id];
+  }
+  for (const key of ["worked", "failed"])
+    $(key).setAttribute("aria-pressed", String(row.outcome === key));
+  $("resetVote").hidden = !row.outcome;
+  $("retry").hidden = row.outcome !== "failed";
+  $("related").hidden = !g;
+  $("matches").replaceChildren();
+  if (!g) return;
+  const labels = {
+    off: "History was off.",
+    empty: "First case in this project.",
+    no_match: "No eligible matches.",
+    unavailable: "Memory search was unavailable.",
+    matched: "Earlier cases supplied to the model.",
+  };
+  $("matches").append(
+    element(
+      "small",
+      labels[g.status] +
+        (g.excluded ? " Skipped " + g.excluded + " failed suggestion(s)." : ""),
+    ),
+  );
+  for (const item of g.evidence) {
+    const label = [
+      "#" + item.id,
+      "cosine " + item.score.toFixed(2),
+      item.same_error ? "same error type" : "similar text",
+      item.outcome === "worked" ? "reported working" : "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    $("matches").append(sessionButton(item.id, label));
+  }
+}
+for (const [id, outcome] of [
+  ["worked", "worked"],
+  ["failed", "failed"],
+  ["resetVote", null],
+]) {
+  $(id).onclick = action(async () => {
+    const updated = await api(
+      "/analysis/" + current.id + "/feedback",
+      { outcome },
+      "PATCH",
+    );
+    current = updated;
+    showGuidance(updated);
+    notify(outcome ? "Feedback saved" : "Feedback cleared");
+    await historyPage();
+  });
+}
+$("copy").onclick = action(async () => {
+  await navigator.clipboard.writeText($("patch").textContent);
+  notify("Code copied");
+});
+for (const id of ["answer", "rethink"])
+  $(id).onclick = () => {
+    const g = current.guidance;
+    const failed = current.suggested_fix;
+    $("reuse").click();
+    $("mode").value = "feedback";
+    $("trace").value +=
+      id === "answer"
+        ? "\n\n" + g.question + "\nAnswer: "
+        : "\n\nThis approach failed: " +
+          failed.slice(0, 600) +
+          "\nSuggest a different approach. What happened when I tried it: ";
+    $("trace").focus();
+    $("trace").selectionStart = $("trace").selectionEnd =
+      $("trace").value.length;
+    detect();
+  };

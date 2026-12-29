@@ -1,9 +1,11 @@
+from typing import Literal
 from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
 
 class AnalysisRequest(BaseModel):
+    mode: Literal["off", "similarity", "feedback"] = "feedback"
     project_id: int
     language: str
     framework: str | None = None
@@ -12,7 +14,31 @@ class AnalysisRequest(BaseModel):
     code: str | None = None
 
 
+class Evidence(BaseModel):
+    id: int
+    score: float
+    outcome: str | None
+    same_error: bool
+
+
+class Guidance(BaseModel):
+    mode: str
+    status: str
+    evidence: list[Evidence]
+    excluded: int
+    patch: str
+    check: str
+    question: str
+    elapsed_ms: int
+
+
+class Feedback(BaseModel):
+    outcome: Literal["worked", "failed"] | None
+
+
 class AnalysisResponse(BaseModel):
+    guidance: Guidance | None = None
+    outcome: str | None = None
     id: int
     project_id: int
     summary: str
@@ -31,9 +57,11 @@ class SessionSummary(BaseModel):
     framework: str | None
     summary: str
     created_at: datetime
+    outcome: str | None = None
 
 
 class SessionDetail(SessionSummary):
+    guidance: Guidance | None = None
     stack_trace: str
     logs: str | None
     code: str | None

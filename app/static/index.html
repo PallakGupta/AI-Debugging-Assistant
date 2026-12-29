@@ -4,8 +4,8 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>AI Debugging Assistant</title>
-    <link rel="stylesheet" href="/static/style.css" />
-    <script defer src="/static/script.js"></script>
+    <link rel="stylesheet" href="/static/style.css?v=91" />
+    <script defer src="/static/script.js?v=91"></script>
   </head>
   <body>
     <header>
@@ -27,8 +27,8 @@
           <div class="caption">Debugging workspace</div>
           <h1>Why did it<br />break<span>?</span></h1>
           <p>
-            Paste a stack trace, find the likely cause and compare fixes from
-            earlier sessions in the same project.
+            Paste a problem, check a proposed fix and learn from earlier
+            sessions in the same project.
           </p>
           <div class="sample">
             <div class="bar"><code>average.py</code><small>Example</small></div>
@@ -70,7 +70,7 @@
       </section>
       <section id="workspace" hidden>
         <div class="bar heading">
-          <h1>Workspace</h1>
+          <h1>Debug</h1>
           <button id="newProject">+ New project</button>
         </div>
         <div class="layout">
@@ -85,58 +85,52 @@
             <button id="more" hidden>Load more</button>
           </aside>
           <div>
-            <section id="empty" class="card" hidden>
-              <h2>Create your first project</h2>
-              <p>
-                Choose a name and programming language to start saving analyses.
-              </p>
-              <button class="primary" id="first">+ New project</button>
-            </section>
+            <div id="empty" hidden></div>
             <form class="card" id="editor" hidden>
               <div class="bar">
-                <h2>New analysis</h2>
+                <h2>What went wrong?</h2>
                 <button class="link" id="example" type="button">
-                  Try a Python example
+                  Try an example
                 </button>
               </div>
-              <div class="pair">
-                <label>Language<input id="language" required /></label
-                ><label
-                  >Framework <small>Optional</small><input id="framework"
-                /></label>
-              </div>
-              <label
-                >Error or stack trace<textarea
-                  id="trace"
-                  rows="4"
-                  required
-                  placeholder="Paste the error message here"
-                ></textarea>
-              </label>
-              <label
-                >Code <small>Optional</small
-                ><textarea
-                  id="code"
-                  rows="6"
-                  placeholder="Paste the relevant function or snippet"
-                ></textarea>
-              </label>
-              <details>
-                <summary>Application logs (optional)</summary>
+              <label>
                 <textarea
-                  id="logs"
-                  aria-label="Application logs"
-                  rows="4"
+                  aria-label="Debugging input"
+                  id="trace"
+                  rows="9"
+                  required
+                  placeholder="Paste an error, code, or a whole terminal trace. You can also describe what you expected and what happened."
                 ></textarea>
+              </label>
+              <div class="bar">
+                <small id="detected" aria-live="polite"></small
+                ><button class="link" id="clear" type="button">Clear</button>
+              </div>
+              <details>
+                <summary>Language, extra context &amp; memory</summary>
+                <div class="pair">
+                  <label>Language<input id="language" /></label
+                  ><label>Framework<input id="framework" /></label>
+                </div>
+                <label
+                  >Additional code<textarea id="code" rows="4"></textarea>
+                </label>
+                <label>Logs<textarea id="logs" rows="3"></textarea></label>
+                <label
+                  >Past fixes<select id="mode">
+                    <option value="feedback">Use my feedback</option>
+                    <option value="similarity">Similarity only</option>
+                    <option value="off">Ignore history</option>
+                  </select></label
+                >
               </details>
-              <p>
-                Remove secrets and personal data. Submissions are saved in
-                PostgreSQL and sent to Gemini. Relevant past cases may be
-                included.
+              <p id="notice">
+                Remove secrets first. Gemini processes this input and the
+                project saves it.
               </p>
               <div class="bar">
-                <button class="primary" id="run">Analyze error →</button
-                ><button id="clear" type="button">Clear</button>
+                <button class="primary" id="run">Find a fix →</button
+                ><small>Ctrl + Enter</small>
               </div>
             </form>
             <article id="result" class="card" tabindex="-1" hidden>
@@ -149,8 +143,33 @@
               <p id="reason"></p>
               <h3>Suggested fix</h3>
               <p id="fix"></p>
+              <section id="change">
+                <div class="bar">
+                  <h3>Proposed code</h3>
+                  <button id="copy">Copy code</button>
+                </div>
+                <pre id="patch"></pre>
+              </section>
+              <section id="test">
+                <h3>How to check it</h3>
+                <p id="check"></p>
+                <small>Suggested test · not run</small>
+              </section>
+              <section id="ask">
+                <h3>One more detail</h3>
+                <p id="question"></p>
+                <button id="answer">Add detail</button>
+              </section>
+              <div id="votes">
+                <strong>Did it work?</strong><button id="worked">Yes</button
+                ><button id="failed">No</button
+                ><button id="resetVote" class="link">Undo</button>
+              </div>
+              <div id="retry" hidden>
+                <button id="rethink">Try another approach</button>
+              </div>
               <section id="related">
-                <h3>Related sessions</h3>
+                <h3>Why these matches?</h3>
                 <div id="matches"></div>
               </section>
               <details>
@@ -158,7 +177,7 @@
                 <div id="input"></div>
               </details>
               <div class="bar bottom">
-                <button id="reuse">Edit and run again</button
+                <button id="reuse">Edit input</button
                 ><button id="delete" class="link">Delete session</button>
               </div>
             </article>

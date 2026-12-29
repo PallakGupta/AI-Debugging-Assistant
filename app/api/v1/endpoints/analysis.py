@@ -14,6 +14,7 @@ from app.db.models.user import User
 from app.dependencies.database import get_db
 from app.schemas.analysis import (
     AnalysisRequest,
+    Feedback,
     AnalysisResponse,
     SessionSummary,
     SessionDetail,
@@ -154,3 +155,15 @@ def delete_session(
     db.commit()
 
     return Response(status_code=204)
+
+
+@router.patch("/{session_id}/feedback", response_model=SessionDetail)
+def record_feedback(
+    feedback: Feedback,
+    row: DebugSession = Depends(owned_session),
+    db: Session = Depends(get_db),
+):
+    row.outcome = feedback.outcome
+    db.commit()
+    db.refresh(row)
+    return row

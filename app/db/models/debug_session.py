@@ -8,7 +8,7 @@ from sqlalchemy import (
     Text,
     Float,
 )
-from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import (
     Mapped,
     mapped_column,
@@ -75,6 +75,9 @@ class DebugSession(Base):
         Text,
         nullable=True,
     )
+
+    guidance: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    outcome: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime,
