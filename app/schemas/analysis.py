@@ -35,8 +35,8 @@ class Guidance(BaseModel):
 
     @computed_field
     @property
-    def arithmetic_check(self) -> dict[str, str]:
-        return compare(self.patch, self.check)
+    def arithmetic_check(self) -> dict[str, object]:
+        return compare(self.patch, self.check, explore=True)
 
 
 class Feedback(BaseModel):

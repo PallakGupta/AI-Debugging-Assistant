@@ -43,7 +43,7 @@ def arithmetic(node, env):
     return literal(node)
 
 
-def compare(patch, check):
+def compare(patch, check, *, explore=False):
     unknown = {"status": "unchecked"}
     if len(patch) > 1600 or len(check) > 300 or not patch.isascii():
         return unknown
@@ -93,7 +93,46 @@ def compare(patch, check):
                 require(isinstance(arg, ast.Call) and len(arg.args) == 1 and not arg.keywords)
                 expected = literal(arg.args[0])
             expected = Decimal(expected)
-            return dict(status="match" if actual == expected else "mismatch",
+            result = dict(status="match" if actual == expected else "mismatch",
                         actual=str(actual), expected=str(expected))
+            if explore:
+                result["cases"] = probes(fn, env)
+                if actual != expected:
+                    result["suggestion"] = assertion(fn.name, env, actual)
+            return result
     except (SyntaxError, ValueError, TypeError, KeyError, DecimalException, RecursionError, OverflowError):
         return unknown
+
+
+def invocation(name, env):
+    return name + "(" + ", ".join(map(repr, env.values())) + ")"
+
+
+def assertion(name, env, actual):
+    return f"assert {invocation(name, env)} == {actual!r}"
+
+
+def probes(fn, original):
+    """Change one input at a time, keeping string inputs as strings."""
+    cases = []
+    for key, initial in original.items():
+        if len(cases) >= 12:
+            break
+        values = [("Zero", 0), ("One", 1), ("Negative", -1)]
+        if type(initial) is str:
+            values = [(label, str(n)) for label, n in values]
+            values += [("Fraction", "0.01"), ("Blank", "")]
+        for label, value in values:
+            if initial == value or len(cases) >= 12:
+                continue
+            env = {**original, key: value}
+            case = dict(label=f"{label} · {key}", call=invocation(fn.name, env))
+            try:
+                with localcontext():
+                    actual = arithmetic(fn.body[0].value, env)
+                case.update(kind="value", output=str(actual))
+            except (ValueError, DecimalException, OverflowError, TypeError) as exc:
+                case.update(kind="limit" if isinstance(exc, Inexact) else "exception",
+                            output=type(exc).__name__)
+            cases.append(case)
+    return cases

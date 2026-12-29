@@ -55,6 +55,7 @@ function signOut() {
     "projects",
     "input",
     "comparison",
+    "explore",
     "matches",
     "reason",
     "fix",
@@ -305,7 +306,7 @@ function display(row) {
   $("reason").textContent = row.root_cause;
   $("fix").textContent = row.suggested_fix;
   $("input").replaceChildren();
-  $("result").querySelector("details").open = false;
+  $("input").closest("details").open = false;
   for (const [label, field] of [
     ["Stack trace", "stack_trace"],
     ["Code", "code"],
@@ -424,6 +425,7 @@ $("editor").onkeydown = (e) => {
 function showGuidance(row) {
   const g = row.guidance;
   const result = g?.arithmetic_check;
+  renderChecks(result);
   const message = $("comparison");
   message.textContent = result?.status === "mismatch"
     ? "Check the example. The formula gives " + result.actual + ", but the suggested test expects " + result.expected + "."
@@ -510,3 +512,35 @@ for (const id of ["answer", "rethink"])
       $("trace").value.length;
     detect();
   };
+
+function renderChecks(result) {
+  const box = $("explore");
+  box.replaceChildren();
+  if (result?.suggestion) {
+    const snippet = element("pre", result.suggestion);
+    const copy = element("button","Copy assertion");
+    copy.type = "button";
+    copy.onclick = action(async () => {
+      await navigator.clipboard.writeText(result.suggestion);
+      notify("Assertion copied");
+    });
+    box.append(element("h3","Suggested test correction"),
+      element("p","Use this only if the formula matches your requirements."),
+      snippet, copy);
+  }
+  if (!result?.cases?.length) return;
+  const details = document.createElement("details");
+  const flags = result.cases.filter(c=>c.kind!=="value").length;
+  details.append(element("summary", "Explore "+result.cases.length+" edge cases"+(flags?" · "+flags+" to review":"")));
+  details.append(element("small","One input changes at a time. These are formula predictions. An exception may be intentional."));
+  for (const item of result.cases) {
+    const line = document.createElement("div");
+    line.style.cssText="padding:12px 0;border-bottom:1px solid #ddd";
+    const label = item.kind==="limit" ? "Checker precision limit" :
+      item.kind==="exception" ? "May raise "+item.output : item.output;
+    line.append(element("small",item.label),document.createElement("br"),
+       element("code",item.call+" → "),element("strong",label));
+    details.append(line);
+  }
+  box.append(details);
+}
