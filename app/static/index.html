@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AI Debugging Assistant</title>
+    <link rel="stylesheet" href="/static/style.css" />
+    <script defer src="/static/script.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap bar">
+        <strong class="brand"
+          ><span aria-hidden="true">&gt;_</span>AI Debugging Assistant</strong
+        >
+        <div class="bar">
+          <span id="identity"></span
+          ><a href="/docs" target="_blank" rel="noopener">API docs ↗</a
+          ><button id="logout" hidden>Sign out</button>
+        </div>
+      </div>
+    </header>
+    <main class="wrap">
+      <p id="error" role="alert" hidden></p>
+      <section id="welcome">
+        <div class="intro">
+          <div class="caption">Debugging workspace</div>
+          <h1>Why did it<br />break<span>?</span></h1>
+          <p>
+            Paste a stack trace, find the likely cause and compare fixes from
+            earlier sessions in the same project.
+          </p>
+          <div class="sample">
+            <div class="bar"><code>average.py</code><small>Example</small></div>
+            <pre><span>1</span> def average(values):
+<span>2</span>     return sum(values) / len(values)
+<span>3</span> average([])</pre>
+            <div class="cause">
+              <b>ZeroDivisionError</b><br />The list is empty, so
+              <code>len(values)</code> returns zero.
+            </div>
+          </div>
+        </div>
+        <form id="auth" class="card">
+          <h2 id="authTitle">Sign in</h2>
+          <p id="authNote">Continue to your projects and saved analyses.</p>
+          <label id="nameLabel" hidden
+            >Full name<input id="name" autocomplete="name" maxlength="100"
+          /></label>
+          <label
+            >Email<input
+              type="email"
+              id="email"
+              autocomplete="email"
+              placeholder="you@example.com"
+              required
+          /></label>
+          <label
+            >Password<input
+              id="password"
+              type="password"
+              autocomplete="current-password"
+              required
+          /></label>
+          <button class="primary" id="sign">Sign in →</button>
+          <button type="button" id="toggle" class="link">
+            Create an account
+          </button>
+        </form>
+      </section>
+      <section id="workspace" hidden>
+        <div class="bar heading">
+          <h1>Workspace</h1>
+          <button id="newProject">+ New project</button>
+        </div>
+        <div class="layout">
+          <aside>
+            <label>Project<select id="projects"></select></label>
+            <p id="meta"></p>
+            <div class="bar">
+              <h3>Session history</h3>
+              <button id="refresh" class="link">Refresh</button>
+            </div>
+            <div id="history"></div>
+            <button id="more" hidden>Load more</button>
+          </aside>
+          <div>
+            <section id="empty" class="card" hidden>
+              <h2>Create your first project</h2>
+              <p>
+                Choose a name and programming language to start saving analyses.
+              </p>
+              <button class="primary" id="first">+ New project</button>
+            </section>
+            <form class="card" id="editor" hidden>
+              <div class="bar">
+                <h2>New analysis</h2>
+                <button class="link" id="example" type="button">
+                  Try a Python example
+                </button>
+              </div>
+              <div class="pair">
+                <label>Language<input id="language" required /></label
+                ><label
+                  >Framework <small>Optional</small><input id="framework"
+                /></label>
+              </div>
+              <label
+                >Error or stack trace<textarea
+                  id="trace"
+                  rows="4"
+                  required
+                  placeholder="Paste the error message here"
+                ></textarea>
+              </label>
+              <label
+                >Code <small>Optional</small
+                ><textarea
+                  id="code"
+                  rows="6"
+                  placeholder="Paste the relevant function or snippet"
+                ></textarea>
+              </label>
+              <details>
+                <summary>Application logs (optional)</summary>
+                <textarea
+                  id="logs"
+                  aria-label="Application logs"
+                  rows="4"
+                ></textarea>
+              </details>
+              <p>
+                Remove secrets and personal data. Submissions are saved in
+                PostgreSQL and sent to Gemini. Relevant past cases may be
+                included.
+              </p>
+              <div class="bar">
+                <button class="primary" id="run">Analyze error →</button
+                ><button id="clear" type="button">Clear</button>
+              </div>
+            </form>
+            <article id="result" class="card" tabindex="-1" hidden>
+              <div class="bar">
+                <span class="caption" id="session"></span
+                ><button id="back">New analysis</button>
+              </div>
+              <h2 id="summary"></h2>
+              <h3>Likely cause</h3>
+              <p id="reason"></p>
+              <h3>Suggested fix</h3>
+              <p id="fix"></p>
+              <section id="related">
+                <h3>Related sessions</h3>
+                <div id="matches"></div>
+              </section>
+              <details>
+                <summary>Original input</summary>
+                <div id="input"></div>
+              </details>
+              <div class="bar bottom">
+                <button id="reuse">Edit and run again</button
+                ><button id="delete" class="link">Delete session</button>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+      <div id="status" role="status"></div>
+    </main>
+    <dialog id="dialog" aria-labelledby="dialogTitle">
+      <form id="projectForm">
+        <div class="bar">
+          <h2 id="dialogTitle">New project</h2>
+          <button type="button" id="close" aria-label="Close">×</button>
+        </div>
+        <label
+          >Project name<input id="projectName" maxlength="150" required
+        /></label>
+        <div class="pair">
+          <label
+            >Language<input
+              id="projectLanguage"
+              maxlength="50"
+              required
+              placeholder="Python" /></label
+          ><label
+            >Framework<input
+              id="projectFramework"
+              maxlength="50"
+              placeholder="Optional"
+          /></label>
+        </div>
+        <label
+          >Description<textarea
+            id="description"
+            maxlength="1000"
+            rows="3"
+            placeholder="Optional"
+          ></textarea>
+        </label>
+        <p id="projectError" role="alert"></p>
+        <button class="primary">Create project</button>
+      </form>
+    </dialog>
+  </body>
+</html>

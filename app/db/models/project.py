@@ -47,3 +47,9 @@ class Project(Base):
         "User",
         back_populates="projects",
     )
+    
+    debug_sessions = relationship(
+    "DebugSession",
+    back_populates="project",
+    cascade="all, delete-orphan",
+)
