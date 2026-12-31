@@ -67,7 +67,19 @@ class SessionSummary(BaseModel):
     outcome: str | None = None
 
 
+class FollowUp(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+    message: str = Field(min_length=1, max_length=3000, pattern=r"^[^\x00]+$")
+    expected_turns: int = Field(ge=0)
+
+
+class Turn(BaseModel):
+    question: str
+    answer: str
+
+
 class SessionDetail(SessionSummary):
+    conversation: list[Turn] | None = None
     guidance: Guidance | None = None
     stack_trace: str
     logs: str | None

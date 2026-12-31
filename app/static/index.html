@@ -4,8 +4,8 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>AI Debugging Assistant</title>
-    <link rel="stylesheet" href="/static/style.css?v=98" />
-    <script defer src="/static/script.js?v=98"></script>
+    <link rel="stylesheet" href="/static/style.css?v=101" />
+    <script defer src="/static/script.js?v=101"></script>
   </head>
   <body>
     <header>
@@ -169,6 +169,25 @@
               <div id="retry" hidden>
                 <button id="rethink">Try another approach</button>
               </div>
+              <section id="chat">
+                <h3>Ask a follow-up</h3>
+                <div id="thread" role="log" aria-label="Conversation" tabindex="0"></div>
+                <form id="chatForm">
+                  <div id="starters">
+                    <button type="button">Explain this in simpler terms</button>
+                    <button type="button">Show another fix</button>
+                    <button type="button">What could still fail?</button>
+                  </div>
+                  <textarea id="message" aria-label="Follow-up question" rows="2"
+                    placeholder="Ask about this fix or paste the next error…"
+                    required maxlength="3000"></textarea>
+                  <div class="bar">
+                    <small id="chatStatus" role="status"></small>
+                    <button class="primary" id="sendChat">Send →</button>
+                  </div>
+                  <small>Saved with this session. Gemini receives session details and up to six recent exchanges. Remove secrets first.</small>
+                </form>
+              </section>
               <section id="related">
                 <h3>Why these matches?</h3>
                 <div id="matches"></div>

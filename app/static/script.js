@@ -47,6 +47,7 @@ function signOut() {
       "";
   projects = [];
   current = null;
+  renderChat([]);
   $("dialog").close();
   document.querySelectorAll("form").forEach((form) => form.reset());
   for (const id of [
@@ -194,6 +195,7 @@ $("projectForm").onsubmit = action(async () => {
 });
 
 function editor() {
+  renderChat([]);
   current = null;
   const project = projects.find((p) => p.id === projectId());
   $("result").hidden = true;
@@ -299,6 +301,7 @@ $("more").onclick = action(() => historyPage(true));
 
 function display(row) {
   current = row;
+  renderChat(row.conversation || []);
   $("editor").hidden = true;
   $("result").hidden = false;
   $("session").textContent = "Session #" + row.id + " · " + row.language;
@@ -370,7 +373,7 @@ $("reuse").onclick = () => {
 $("delete").onclick = action(async () => {
   if (
     !confirm(
-      "Permanently delete session #" + current.id + " and its saved embedding?",
+      "Permanently delete session #" + current.id + " including its conversation and embedding?",
     )
   )
     return;
@@ -486,6 +489,7 @@ for (const [id, outcome] of [
       "PATCH",
     );
     current = updated;
+    renderChat(updated.conversation || [], true);
     showGuidance(updated);
     notify(outcome ? "Feedback saved" : "Feedback cleared");
     await historyPage();
@@ -544,3 +548,71 @@ function renderChecks(result) {
   }
   box.append(details);
 }
+
+function renderChat(turns, keepDraft = false) {
+  const thread = $("thread");
+  if (!keepDraft) $("message").value = "";
+  $("chatStatus").textContent = "Ctrl + Enter to send";
+  thread.replaceChildren();
+  thread.hidden = turns.length === 0;
+  for (const turn of turns) {
+    const question = element("p", turn.question);
+    question.className = "asked";
+    thread.append(question, element("strong", "Assistant"));
+    const parts = turn.answer.split(/```[^\n`]*\n([\s\S]*?)```/g);
+    parts.forEach((text, index) => {
+      if (index % 2) {
+        const copy = element("button", "Copy code");
+        copy.type = "button";
+        copy.onclick = action(async () => {
+          await navigator.clipboard.writeText(text);
+          notify("Code copied");
+        });
+        thread.append(element("pre", text), copy);
+      } else if (text.trim()) {
+        thread.append(element("p", text.trim()));
+      }
+    });
+  }
+  thread.scrollTop = thread.scrollHeight;
+}
+
+for (const button of $("starters").children) {
+  button.onclick = () => {
+    const box = $("message");
+    box.value = [box.value.trim(), button.textContent].filter(Boolean).join("\n");
+    box.focus();
+  };
+}
+$("message").onkeydown = (event) => {
+  if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+    event.preventDefault();
+    $("chatForm").requestSubmit();
+  }
+};
+$("chatForm").onsubmit = action(async () => {
+  const message = value("message");
+  const row = current;
+  if (!row || !message) {
+    $("chatStatus").textContent = "Enter a question first.";
+    return;
+  }
+  $("chatStatus").textContent = "Getting a reply…";
+  try {
+    const turns = await api("/analysis/" + row.id + "/chat", {
+      message,
+      expected_turns: row.conversation?.length || 0,
+    });
+    if (current !== row) return;
+    row.conversation = turns;
+    renderChat(turns);
+    $("chatStatus").textContent = "Reply saved";
+    $("chat").scrollIntoView({ block: "nearest" });
+    setTimeout(() => {
+      if (current === row) $("message").focus({ preventScroll: true });
+    }, 0);
+  } catch (error) {
+    if (!token) throw error;
+    $("chatStatus").textContent = error.message;
+  }
+});

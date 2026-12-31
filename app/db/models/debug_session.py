@@ -76,6 +76,9 @@ class DebugSession(Base):
         nullable=True,
     )
 
+    conversation: Mapped[list[dict] | None] = mapped_column(
+        JSONB, nullable=True, deferred=True,
+    )
     guidance: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
     outcome: Mapped[str | None] = mapped_column(Text, nullable=True)
 

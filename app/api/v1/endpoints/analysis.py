@@ -7,6 +7,8 @@ from fastapi import (
 )
 from sqlalchemy.orm import Session
 
+from app.ai.conversation import MAX_TURNS, build_prompt, clean_answer
+from app.ai.gemini import analyze_text
 from app.auth.dependencies import get_current_user
 from app.db.models.debug_session import DebugSession
 from app.db.models.project import Project
@@ -15,6 +17,8 @@ from app.dependencies.database import get_db
 from app.schemas.analysis import (
     AnalysisRequest,
     Feedback,
+    FollowUp,
+    Turn,
     AnalysisResponse,
     SessionSummary,
     SessionDetail,
@@ -167,3 +171,49 @@ def record_feedback(
     db.commit()
     db.refresh(row)
     return row
+
+
+@router.post("/{session_id}/chat", response_model=list[Turn])
+def ask_follow_up(
+    request: FollowUp,
+    row: DebugSession = Depends(owned_session),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    stale = "This conversation changed. Reopen the session before sending again."
+    count = len(row.conversation or [])
+    if count != request.expected_turns:
+        raise HTTPException(409, stale)
+    if count >= MAX_TURNS:
+        raise HTTPException(409, "This session has 50 replies. Start a new analysis.")
+    session_id, owner_id = row.id, current_user.id
+    prompt = build_prompt(row, request.message)
+    # Release the read transaction while waiting for the model.
+    db.rollback()
+    try:
+        answer = clean_answer(analyze_text(prompt))
+    except Exception as exc:
+        raise HTTPException(502, "Could not get a reply. Please retry.") from exc
+
+    # Serialize writes and recheck access and version after the network call.
+    try:
+        saved = (
+            db.query(DebugSession)
+            .join(Project, Project.id == DebugSession.project_id)
+            .filter(DebugSession.id == session_id, Project.owner_id == owner_id)
+            .populate_existing()
+            .with_for_update(of=DebugSession)
+            .first()
+        )
+        if saved is None:
+            raise HTTPException(404, "Session not found")
+        previous = saved.conversation or []
+        if len(previous) != count:
+            raise HTTPException(409, stale)
+        turns = [*previous, {"question": request.message, "answer": answer}]
+        saved.conversation = turns
+        db.commit()
+        return turns
+    except Exception:
+        db.rollback()
+        raise
