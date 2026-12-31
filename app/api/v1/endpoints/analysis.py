@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from pydantic import BaseModel, Field
 
 from app.ai.fix_review import LIMIT, compare_code
+from app.ai.source_snippets import snippets
 
 from app.ai.conversation import MAX_TURNS, build_prompt, clean_answer
 from app.ai.gemini import analyze_text
@@ -235,3 +236,13 @@ def compare_fix(request: ComparisonInput, current_user: User = Depends(get_curre
         return compare_code(request.original, request.proposed, request.language)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
+
+
+class SourceInput(BaseModel):
+    text: str = Field(max_length=60000)
+    language: str = Field(default="", max_length=100)
+
+
+@router.post("/tools/snippets", response_model=list[str])
+def detect_snippets(request: SourceInput, current_user: User = Depends(get_current_user)):
+    return snippets(request.text, request.language)

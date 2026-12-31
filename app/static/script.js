@@ -625,7 +625,13 @@ $("chatForm").onsubmit = action(async () => {
 // A single dialog shared by the proposed fix and fenced follow-up snippets.
 let reviewTarget = "";
 let reviewVersion = 0;
+let detected = [];
 function clearReview() {
+  detected = [];
+  $("detectedSource").hidden = true;
+  $("detectedSource").open = false;
+  $("detectedPreview").textContent = $("sourceHint").textContent = "";
+  $("baseline").disabled = false;
   reviewVersion++;
   reviewTarget = "";
   $("manualCode").value = "";
@@ -636,7 +642,7 @@ $("review").onclose = clearReview;
 $("closeReview").onclick = () => $("review").close();
 $("compareFix").onclick = () => startReview(current.guidance.patch, false);
 
-function startReview(text, followUp) {
+async function startReview(text, followUp) {
   if (!current || busy) return;
   clearReview();
   reviewTarget = text;
@@ -646,11 +652,53 @@ function startReview(text, followUp) {
   if (current.code?.trim()) list.add(new Option("Original code", "original"));
   list.add(new Option("Paste a snippet", "manual"));
   $("reviewTitle").textContent = followUp ? "Compare follow-up" : "Compare changes";
+  $("manualLabel").hidden = $("runReview").hidden = true;
   $("review").showModal();
+  const input = current.stack_trace;
+  if (!current.code?.trim() && input?.trim() && input.length <= 60000) {
+    const version = reviewVersion;
+    list.disabled = true;
+    $("sourceHint").textContent = "Looking for code in the original input…";
+    try {
+      const matches = await api("/analysis/tools/snippets", {
+        text: input, language: current.language,
+      });
+      if (version !== reviewVersion) return;
+      detected = matches;
+      matches.forEach((_, i) => {
+        const label = matches.length === 1 ? "Detected from input" : "Detected snippet " + (i+1);
+        list.add(new Option(label, "found" + i), list.options.length - 1);
+      });
+      if (matches.length && list.value === "manual") list.value = "found0";
+      $("sourceHint").textContent = matches.length ? "" : "No clear source found in the saved input.";
+    } catch (error) {
+      if (!token) {
+        $("error").hidden = false;
+        $("error").textContent = error.message;
+        return;
+      }
+      if (version !== reviewVersion) return;
+      $("sourceHint").textContent = "Detection unavailable. You can still paste a snippet.";
+    } finally {
+      if (version === reviewVersion) list.disabled = false;
+    }
+  }
   chooseBaseline();
 }
 
+$("editDetected").onclick = () => {
+  $("manualCode").value = $("detectedPreview").textContent;
+  $("baseline").value = "manual";
+  chooseBaseline();
+  $("manualCode").focus();
+};
+
 function chooseBaseline() {
+  const key = $("baseline").value;
+  const code = key.startsWith("found") ? detected[Number(key.slice(5))] : "";
+  $("detectedSource").hidden = !code;
+  $("detectedPreview").textContent = code;
+  $("detectedSource").open = Boolean(code && detected.length > 1);
   reviewVersion++;
   const manual = $("baseline").value === "manual";
   $("manualLabel").hidden = $("runReview").hidden = !manual;
@@ -669,6 +717,7 @@ async function requestReview() {
   const box = $("edits");
   const source = $("baseline").value;
   const original = source === "manual" ? $("manualCode").value
+    : source.startsWith("found") ? $("detectedPreview").textContent
     : source === "original" ? current.code : current.guidance.patch;
   box.textContent = "Comparing…";
   try {
