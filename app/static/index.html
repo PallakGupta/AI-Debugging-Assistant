@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AI Debugging Assistant</title>
+    <link rel="stylesheet" href="/static/style.css?v=115" />
+    <script defer src="/static/script.js?v=115"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap bar">
+        <strong class="brand"
+          ><span aria-hidden="true">&gt;_</span>AI Debugging Assistant</strong
+        >
+        <div class="bar">
+          <span id="identity"></span
+          ><a href="/docs" target="_blank" rel="noopener">API docs ↗</a
+          ><button id="logout" hidden>Sign out</button>
+        </div>
+      </div>
+    </header>
+    <main class="wrap">
+      <p id="error" role="alert" hidden></p>
+      <section id="welcome">
+        <div class="intro">
+          <div class="caption">Debugging workspace</div>
+          <h1>Why did it<br />break<span>?</span></h1>
+          <p>
+            Paste a problem, check a proposed fix and learn from earlier
+            sessions in the same project.
+          </p>
+          <div class="sample">
+            <div class="bar"><code>average.py</code><small>Example</small></div>
+            <pre><span>1</span> def average(values):
+<span>2</span>     return sum(values) / len(values)
+<span>3</span> average([])</pre>
+            <div class="cause">
+              <b>ZeroDivisionError</b><br />The list is empty, so
+              <code>len(values)</code> returns zero.
+            </div>
+          </div>
+        </div>
+        <form id="auth" class="card">
+          <h2 id="authTitle">Sign in</h2>
+          <p id="authNote">Continue to your projects and saved analyses.</p>
+          <label id="nameLabel" hidden
+            >Full name<input id="name" autocomplete="name" maxlength="100"
+          /></label>
+          <label
+            >Email<input
+              type="email"
+              id="email"
+              autocomplete="email"
+              placeholder="you@example.com"
+              required
+          /></label>
+          <label
+            >Password<input
+              id="password"
+              type="password"
+              autocomplete="current-password"
+              required
+          /></label>
+          <button class="primary" id="sign">Sign in →</button>
+          <button type="button" id="toggle" class="link">
+            Create an account
+          </button>
+        </form>
+      </section>
+      <section id="workspace" hidden>
+        <div class="bar heading">
+          <h1>Debug</h1>
+          <div class="projectActions">
+            <button id="insightsButton" type="button">Insights</button>
+            <button id="newProject">+ New project</button>
+          </div>
+        </div>
+        <div class="layout">
+          <aside>
+            <label>Project<select id="projects"></select></label>
+            <p id="meta"></p>
+            <div class="bar">
+              <h3>Session history</h3>
+              <button id="refresh" class="link">Refresh</button>
+            </div>
+            <div id="history"></div>
+            <button id="more" hidden>Load more</button>
+          </aside>
+          <div>
+            <div id="empty" hidden></div>
+            <form class="card" id="editor" hidden>
+              <div class="bar">
+                <h2>What went wrong?</h2>
+                <button class="link" id="example" type="button">
+                  Try an example
+                </button>
+              </div>
+              <label>
+                <textarea
+                  aria-label="Debugging input"
+                  id="trace"
+                  rows="9"
+                  required
+                  placeholder="Paste an error, code, or a whole terminal trace. You can also describe what you expected and what happened."
+                ></textarea>
+              </label>
+              <div class="bar">
+                <small id="detected" aria-live="polite"></small
+                ><button class="link" id="clear" type="button">Clear</button>
+              </div>
+              <details>
+                <summary>Language, extra context &amp; memory</summary>
+                <div class="pair">
+                  <label>Language<input id="language" /></label
+                  ><label>Framework<input id="framework" /></label>
+                </div>
+                <label
+                  >Additional code<textarea id="code" rows="4"></textarea>
+                </label>
+                <label>Logs<textarea id="logs" rows="3"></textarea></label>
+                <label
+                  >Past fixes<select id="mode">
+                    <option value="feedback">Use my feedback</option>
+                    <option value="similarity">Similarity only</option>
+                    <option value="off">Ignore history</option>
+                  </select></label
+                >
+              </details>
+              <p id="notice">
+                Remove secrets first. Gemini processes this input and the
+                project saves it.
+              </p>
+              <div class="bar">
+                <button class="primary" id="run">Find a fix →</button
+                ><small>Ctrl + Enter</small>
+              </div>
+            </form>
+            <article id="result" class="card" tabindex="-1" hidden>
+              <div class="bar">
+                <span class="caption" id="session"></span
+                ><button id="back">New analysis</button>
+              </div>
+              <h2 id="summary"></h2>
+              <h3>Likely cause</h3>
+              <p id="reason"></p>
+              <h3>Suggested fix</h3>
+              <p id="fix"></p>
+              <section id="change">
+                <div class="bar">
+                  <h3>Proposed code</h3>
+                  <button id="copy">Copy code</button>
+                </div>
+                <pre id="patch"></pre>
+                <button id="compareFix" type="button">Compare changes</button>
+              </section>
+              <section id="test">
+                <h3>How to check it</h3>
+                <p id="check"></p>
+                <p id="comparison" role="status"></p><small>Expression check only · code was not run</small>
+                <div id="explore"></div>
+              </section>
+              <section id="ask">
+                <h3>One more detail</h3>
+                <p id="question"></p>
+                <button id="answer">Add detail</button>
+              </section>
+              <div id="votes">
+                <strong>Did it work?</strong><button id="worked">Yes</button
+                ><button id="failed">No</button
+                ><button id="resetVote" class="link">Undo</button>
+              </div>
+              <div id="retry" hidden>
+                <button id="rethink">Try another approach</button>
+              </div>
+              <section id="chat">
+                <h3>Ask a follow-up</h3>
+                <div id="thread" role="log" aria-label="Conversation" tabindex="0"></div>
+                <form id="chatForm">
+                  <div id="starters">
+                    <button type="button">Explain this in simpler terms</button>
+                    <button type="button">Show another fix</button>
+                    <button type="button">What could still fail?</button>
+                  </div>
+                  <textarea id="message" aria-label="Follow-up question" rows="2"
+                    placeholder="Ask about this fix or paste the next error…"
+                    required maxlength="3000"></textarea>
+                  <div class="bar">
+                    <small id="chatStatus" role="status"></small>
+                    <button class="primary" id="sendChat">Send →</button>
+                  </div>
+                  <small>Saved with this session. Gemini receives session details and up to six recent exchanges. Remove secrets first.</small>
+                </form>
+              </section>
+              <section id="related">
+                <h3>Why these matches?</h3>
+                <div id="matches"></div>
+              </section>
+              <details>
+                <summary>Original input</summary>
+                <div id="input"></div>
+              </details>
+              <div class="bar bottom">
+                <button id="reuse">Edit input</button
+                ><button id="delete" class="link">Delete session</button>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+      <div id="status" role="status"></div>
+    </main>
+    <dialog id="dialog" aria-labelledby="dialogTitle">
+      <form id="projectForm">
+        <div class="bar">
+          <h2 id="dialogTitle">New project</h2>
+          <button type="button" id="close" aria-label="Close">×</button>
+        </div>
+        <label
+          >Project name<input id="projectName" maxlength="150" required
+        /></label>
+        <div class="pair">
+          <label
+            >Language<input
+              id="projectLanguage"
+              maxlength="50"
+              required
+              placeholder="Python" /></label
+          ><label
+            >Framework<input
+              id="projectFramework"
+              maxlength="50"
+              placeholder="Optional"
+          /></label>
+        </div>
+        <label
+          >Description<textarea
+            id="description"
+            maxlength="1000"
+            rows="3"
+            placeholder="Optional"
+          ></textarea>
+        </label>
+        <p id="projectError" role="alert"></p>
+        <button class="primary">Create project</button>
+      </form>
+    </dialog>
+    <dialog id="review" aria-labelledby="reviewTitle">
+      <div class="bar">
+        <h2 id="reviewTitle">Compare changes</h2>
+        <button type="button" id="closeReview" autofocus>Close</button>
+      </div>
+      <label>Compare against<select id="baseline"></select></label>
+      <details id="detectedSource" hidden>
+        <summary>Review detected code</summary>
+        <pre id="detectedPreview" style="overflow-wrap:anywhere"></pre>
+        <button type="button" id="editDetected">Edit for comparison</button>
+      </details>
+      <small id="sourceHint" role="status"></small>
+      <label id="manualLabel" hidden>Original code
+        <textarea rows="5" id="manualCode" maxlength="40000"></textarea>
+      </label>
+      <button id="runReview" type="button" hidden>Compare</button>
+      <div id="edits" role="status"></div>
+      <small>Static review only. Code was not run. Comparisons stay on your server and are not saved.</small>
+    </dialog>
+    <dialog id="insights" aria-labelledby="insightTitle">
+      <div class="bar">
+        <h2 id="insightTitle">Project insights</h2>
+        <button type="button" id="exitInsights">Close</button>
+      </div>
+      <p id="insightProject"></p>
+      <div id="insightBody"></div>
+      <button id="exportInsights" type="button" class="primary" hidden>Download CSV</button>
+    </dialog>
+  </body>
+</html>

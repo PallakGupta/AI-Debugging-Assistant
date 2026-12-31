@@ -5,5 +5,5 @@ class Base(DeclarativeBase):
     pass
 
 
-# Import all models here so Alembic can detect them
+# Import all models so Alembic can discover them
 from app.db.models import *  # noqa: F401,E402
