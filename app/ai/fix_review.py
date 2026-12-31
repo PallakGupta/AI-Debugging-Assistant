@@ -59,6 +59,15 @@ def review_python(old, new, risks):
     notes = {}
     old_calls = {n.func.id for n in ast.walk(before)
                  if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)} if before else set()
+    # An inner str prepares the numeric input, rather than concatenating it.
+    numeric_text = {
+        call.args[0] for call in ast.walk(after)
+        if isinstance(call, ast.Call) and isinstance(call.func, ast.Name)
+        and call.func.id == "Decimal" and len(call.args) == 1 and not call.keywords
+        and isinstance(call.args[0], ast.Call)
+        and isinstance(call.args[0].func, ast.Name) and call.args[0].func.id == "str"
+        and len(call.args[0].args) == 1 and not call.args[0].keywords
+    }
     conversions = {
         "Decimal": ("Decimal can turn numeric text into a precise decimal value.",
                     "Test blank and malformed values. Decimal can also accept NaN and Infinity."),
@@ -74,6 +83,8 @@ def review_python(old, new, risks):
         if isinstance(node, (ast.Import, ast.ImportFrom)):
             reason = "This import makes the referenced names available to the snippet."
         elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in conversions:
+            if node in numeric_text:
+                continue
             reason, risk = conversions[node.func.id]
             if node.func.id not in old_calls:
                 risks.append(risk)

@@ -33,7 +33,16 @@ def arithmetic(node, env):
     if isinstance(node, ast.Call):
         require(isinstance(node.func, ast.Name) and node.func.id in ("Decimal", "int"))
         require(len(node.args) == 1 and not node.keywords)
-        value = arithmetic(node.args[0], env)
+        arg = node.args[0]
+        # Only allow str directly inside Decimal, on a parameter or numeric literal.
+        if (node.func.id == "Decimal" and isinstance(arg, ast.Call)
+                and isinstance(arg.func, ast.Name) and arg.func.id == "str"):
+            require(len(arg.args) == 1 and not arg.keywords)
+            inner = arg.args[0]
+            value = env[inner.id] if isinstance(inner, ast.Name) else literal(inner)
+            require(type(value) in (int, str))
+            return Decimal(str(value))
+        value = arithmetic(arg, env)
         return Decimal(value) if node.func.id == "Decimal" else int(value)
     if isinstance(node, ast.BinOp):
         op = OPS[type(node.op)]
@@ -65,7 +74,7 @@ def compare(patch, check, *, explore=False):
         require(not any([args.posonlyargs, args.kwonlyargs, args.vararg, args.kwarg, args.defaults]))
         names = [a.arg for a in args.args if not a.annotation]
         require(len(names) == len(args.args) == len(set(names)))
-        require(not (set(names + [fn.name]) & {"Decimal", "int", "print"}))
+        require(not (set(names + [fn.name]) & {"Decimal", "int", "print", "str"}))
         if len(body) == 2:
             # Allow a separate printed demonstration, never execute it.
             require(isinstance(body[1], ast.Expr))
