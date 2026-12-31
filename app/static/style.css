@@ -395,3 +395,168 @@ dialog {
     font-size: 16px;
   }
 }
+
+#editor textarea,
+#patch {
+  font:
+    14px/1.65 Consolas,
+    monospace;
+  background: #f8f8f8;
+  padding: 16px;
+}
+#editor details label {
+  display: block;
+  margin-top: 12px;
+}
+#editor summary {
+  color: #555;
+  font-size: 14px;
+}
+#votes {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 24px;
+  padding: 14px;
+  background: #f5f5f5;
+  border-radius: 10px;
+}
+#votes button[aria-pressed="true"] {
+  background: #111;
+  color: white;
+}
+#patch {
+  overflow: auto;
+  border-radius: 10px;
+  margin-top: 12px;
+  white-space: pre;
+}
+#change,
+#retry,
+#answer {
+  margin-top: 16px;
+}
+#change h3 {
+  margin: 0;
+}
+#related small {
+  display: block;
+}
+#history button:hover,
+#history button[aria-current="true"] {
+  border-radius: 8px;
+  background: #eaeaea;
+}
+#projects {
+  max-width: 100%;
+}
+@media (max-width: 760px) {
+  aside {
+    display: contents;
+  }
+  aside > label {
+    order: -1;
+  }
+  #meta {
+    display: none;
+  }
+  .layout > div {
+    order: 0;
+  }
+  aside > .bar,
+  #history,
+  #more {
+    order: 1;
+  }
+  #history {
+    max-height: 300px;
+    margin: 0;
+  }
+  .layout {
+    gap: 12px;
+  }
+}
+
+#chat {
+  margin: 24px 0;
+  padding-top: 4px;
+  border-top: 1px solid #ddd;
+  overflow-wrap: anywhere;
+}
+#thread {
+  max-height: 56vh;
+  overflow: auto;
+  padding-right: 8px;
+}
+#thread .asked, #thread pre {
+  background: #f5f5f5;
+  padding: 12px 16px;
+  border-radius: 10px;
+  color: #161616;
+}
+#thread .asked {
+  margin: 18px 0 14px auto;
+  width: fit-content;
+  max-width: 90%;
+}
+#starters {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 14px 0 10px;
+}
+#starters button, #thread button {
+  padding: 6px 10px;
+  font-size: 13px;
+}
+#chatForm .bar { margin: 10px 0; }
+#message { font: inherit; }
+
+#review {
+  width: min(760px, 95vw);
+  max-height: 88vh;
+  padding: clamp(16px, 4vw, 32px);
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+}
+#review .bar { margin-bottom: 18px; }
+#review h2 { margin: 0; font-size: 22px; }
+#review label, #runReview { margin-top: 12px; }
+#edits { margin: 20px 0; }
+#edits section { margin-top: 18px; border-top: 1px solid #ddd; padding-top: 14px; }
+#edits p { margin: 6px 0; font-size: 14px; color: #333; }
+#edits button { padding: 5px 10px; font-size: 13px; }
+.risks { border-left: 3px solid #222; padding: 10px 14px; margin-top: 12px; background: #fafafa; }
+.diff { border: 1px solid #ddd; border-radius: 8px; overflow: hidden; margin-bottom: 10px; }
+.diff > div { display: grid; grid-template-columns: 54px minmax(0, 1fr); padding: 4px 0; }
+.diff span { font: 13px/1.7 monospace; text-align: center; user-select: none; }
+.diff code { white-space: pre-wrap; overflow-wrap: anywhere; padding-right: 8px; }
+.diff .remove { background: #eee; color: #555; }
+.diff .remove code { text-decoration: line-through; }
+.diff .insert { border-left: 3px solid black; }
+.diff .insert code { font-weight: bold; }
+#thread button + button { margin-left: 6px; }
+
+.projectActions { display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end; }
+#insights { width:min(870px,95vw); max-height:90vh; padding:clamp(14px,3vw,32px); overscroll-behavior:contain; }
+#insights h2 { margin:0; font-size:24px; }
+#insights h3 { margin:24px 0 10px; }
+#insights p { margin:4px 0 12px; }
+#insights small { display:block; margin-top:8px; }
+#insights details, #exportInsights { margin-top:14px; }
+.metrics { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
+.metrics > div { border:1px solid #ddd; border-radius:10px; padding:12px; font-size:13px; }
+.metrics strong { display:block; font-size:26px; }
+.errorBar { display:grid; grid-template-columns: minmax(100px,30%) 1fr 40px; align-items:center; gap:10px; font-size:14px; margin:6px 0; }
+.errorBar > div { background:#eee; border-radius:5px; }
+.errorBar > div > div { height:8px; background:#171717; border-radius:5px; }
+.errorBar b { text-align:right; }
+#insights table { width:100%; border-collapse:collapse; font-size:14px; }
+#insights th, #insights td { padding:8px 2px; text-align:right; border-bottom:1px solid #ddd; }
+#insights tr > :first-child { text-align:left; }
+@media(max-width:680px) {
+  .metrics { grid-template-columns:repeat(2,1fr); }
+  #insights table { font-size:12px; }
+  .projectActions button { font-size:13px; padding:8px; }
+}

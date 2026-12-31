@@ -109,7 +109,37 @@ def fill_embeddings(rows):
     return len(missing)
 
 
+def rank_cases(ranked, mode, current_error):
+    # Keep similarity eligibility identical across both retrieval modes.
+    eligible = [(s, r) for s, r in ranked if s >= SIMILARITY_THRESHOLD]
+    excluded = 0
+    if mode == "feedback":
+        usable = [(s, r) for s, r in eligible if r.outcome != "failed"]
+        excluded = len(eligible) - len(usable)
+        eligible = usable
+
+    def same(row):
+        return bool(current_error and current_error == extract_error_type(row.stack_trace))
+
+    def weight(item):
+        score, row = item
+        # A weak preference only for the same exception class.
+        bonus = 0.05 if mode == "feedback" and same(row) and row.outcome == "worked" else 0
+        return score + bonus, score, row.id
+
+    eligible.sort(key=weight, reverse=True)
+    matches = [
+        dict(id=row.id, summary=row.summary[:500], suggested_fix=row.suggested_fix[:800],
+             score=round(score, 4), same_error=same(row),
+             outcome=row.outcome if mode == "feedback" else None)
+        for score, row in eligible[:3]
+    ]
+    return matches, "matched" if matches else "no_match", excluded
+
+
 def retrieve(db, request):
+    if request.mode == "off":
+        return [], "off", 0
 
     rows = (
         db.query(DebugSession)
@@ -154,7 +184,7 @@ def retrieve(db, request):
     cases = list(unique.values())
 
     if not cases:
-        return [], "no_match" if rows else "empty"
+        return [], "no_match" if rows else "empty", 0
 
     try:
         # Generate only missing historical embeddings
@@ -191,24 +221,9 @@ def retrieve(db, request):
             type(exc).__name__,
         )
 
-        return [], "unavailable"
+        return [], "unavailable", 0
 
-    ranked.sort(
-        key=lambda pair: pair[0],
-        reverse=True,
-    )
-
-    matches = [
-        {
-            "id": row.id,
-            "summary": row.summary[:500],
-            "suggested_fix": row.suggested_fix[:800],
-        }
-        for score, row in ranked[:3]
-        if score >= SIMILARITY_THRESHOLD
-    ]
-
-    return matches, "matched" if matches else "no_match"
+    return rank_cases(ranked, request.mode, current_error)
 
 
 def add_context(prompt, matches):
