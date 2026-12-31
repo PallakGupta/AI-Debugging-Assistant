@@ -6,6 +6,9 @@ from fastapi import (
     Response,
 )
 from sqlalchemy.orm import Session
+from pydantic import BaseModel, Field
+
+from app.ai.fix_review import LIMIT, compare_code
 
 from app.ai.conversation import MAX_TURNS, build_prompt, clean_answer
 from app.ai.gemini import analyze_text
@@ -217,3 +220,18 @@ def ask_follow_up(
     except Exception:
         db.rollback()
         raise
+
+
+class ComparisonInput(BaseModel):
+    original: str = Field(max_length=LIMIT)
+    proposed: str = Field(max_length=LIMIT)
+    language: str = Field(default="", max_length=100)
+
+
+@router.post("/tools/compare")
+def compare_fix(request: ComparisonInput, current_user: User = Depends(get_current_user)):
+    """Compare supplied snippets in memory without storing them or calling Gemini."""
+    try:
+        return compare_code(request.original, request.proposed, request.language)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc

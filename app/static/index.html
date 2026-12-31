@@ -4,8 +4,8 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>AI Debugging Assistant</title>
-    <link rel="stylesheet" href="/static/style.css?v=101" />
-    <script defer src="/static/script.js?v=101"></script>
+    <link rel="stylesheet" href="/static/style.css?v=104" />
+    <script defer src="/static/script.js?v=104"></script>
   </head>
   <body>
     <header>
@@ -149,6 +149,7 @@
                   <button id="copy">Copy code</button>
                 </div>
                 <pre id="patch"></pre>
+                <button id="compareFix" type="button">Compare changes</button>
               </section>
               <section id="test">
                 <h3>How to check it</h3>
@@ -240,6 +241,19 @@
         <p id="projectError" role="alert"></p>
         <button class="primary">Create project</button>
       </form>
+    </dialog>
+    <dialog id="review" aria-labelledby="reviewTitle">
+      <div class="bar">
+        <h2 id="reviewTitle">Compare changes</h2>
+        <button type="button" id="closeReview" autofocus>Close</button>
+      </div>
+      <label>Compare against<select id="baseline"></select></label>
+      <label id="manualLabel" hidden>Original code
+        <textarea rows="5" id="manualCode" maxlength="40000"></textarea>
+      </label>
+      <button id="runReview" type="button" hidden>Compare</button>
+      <div id="edits" role="status"></div>
+      <small>Static review only. Code was not run. Comparisons stay on your server and are not saved.</small>
     </dialog>
   </body>
 </html>

@@ -512,3 +512,28 @@ dialog {
 }
 #chatForm .bar { margin: 10px 0; }
 #message { font: inherit; }
+
+#review {
+  width: min(760px, 95vw);
+  max-height: 88vh;
+  padding: clamp(16px, 4vw, 32px);
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+}
+#review .bar { margin-bottom: 18px; }
+#review h2 { margin: 0; font-size: 22px; }
+#review label, #runReview { margin-top: 12px; }
+#edits { margin: 20px 0; }
+#edits section { margin-top: 18px; border-top: 1px solid #ddd; padding-top: 14px; }
+#edits p { margin: 6px 0; font-size: 14px; color: #333; }
+#edits button { padding: 5px 10px; font-size: 13px; }
+.risks { border-left: 3px solid #222; padding: 10px 14px; margin-top: 12px; background: #fafafa; }
+.diff { border: 1px solid #ddd; border-radius: 8px; overflow: hidden; margin-bottom: 10px; }
+.diff > div { display: grid; grid-template-columns: 54px minmax(0, 1fr); padding: 4px 0; }
+.diff span { font: 13px/1.7 monospace; text-align: center; user-select: none; }
+.diff code { white-space: pre-wrap; overflow-wrap: anywhere; padding-right: 8px; }
+.diff .remove { background: #eee; color: #555; }
+.diff .remove code { text-decoration: line-through; }
+.diff .insert { border-left: 3px solid black; }
+.diff .insert code { font-weight: bold; }
+#thread button + button { margin-left: 6px; }

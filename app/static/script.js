@@ -40,6 +40,8 @@ function authMode(create) {
 }
 
 function signOut() {
+  $("review").close();
+  clearReview();
   token = "";
   $("patch").textContent =
     $("check").textContent =
@@ -568,7 +570,10 @@ function renderChat(turns, keepDraft = false) {
           await navigator.clipboard.writeText(text);
           notify("Code copied");
         });
-        thread.append(element("pre", text), copy);
+        const compare = element("button", "Compare changes");
+        compare.type = "button";
+        compare.onclick = () => startReview(text, true);
+        thread.append(element("pre", text), copy, compare);
       } else if (text.trim()) {
         thread.append(element("p", text.trim()));
       }
@@ -616,3 +621,108 @@ $("chatForm").onsubmit = action(async () => {
     $("chatStatus").textContent = error.message;
   }
 });
+
+// A single dialog shared by the proposed fix and fenced follow-up snippets.
+let reviewTarget = "";
+let reviewVersion = 0;
+function clearReview() {
+  reviewVersion++;
+  reviewTarget = "";
+  $("manualCode").value = "";
+  $("edits").replaceChildren();
+  $("baseline").replaceChildren();
+}
+$("review").onclose = clearReview;
+$("closeReview").onclick = () => $("review").close();
+$("compareFix").onclick = () => startReview(current.guidance.patch, false);
+
+function startReview(text, followUp) {
+  if (!current || busy) return;
+  clearReview();
+  reviewTarget = text;
+  const list = $("baseline");
+  if (followUp && current.guidance?.patch)
+    list.add(new Option("Proposed fix", "patch"));
+  if (current.code?.trim()) list.add(new Option("Original code", "original"));
+  list.add(new Option("Paste a snippet", "manual"));
+  $("reviewTitle").textContent = followUp ? "Compare follow-up" : "Compare changes";
+  $("review").showModal();
+  chooseBaseline();
+}
+
+function chooseBaseline() {
+  reviewVersion++;
+  const manual = $("baseline").value === "manual";
+  $("manualLabel").hidden = $("runReview").hidden = !manual;
+  $("edits").replaceChildren();
+  if (!manual) requestReview();
+}
+$("baseline").onchange = chooseBaseline;
+$("manualCode").oninput = () => {
+  reviewVersion++;
+  $("edits").replaceChildren();
+};
+$("runReview").onclick = requestReview;
+
+async function requestReview() {
+  const version = ++reviewVersion;
+  const box = $("edits");
+  const source = $("baseline").value;
+  const original = source === "manual" ? $("manualCode").value
+    : source === "original" ? current.code : current.guidance.patch;
+  box.textContent = "Comparing…";
+  try {
+    const data = await api("/analysis/tools/compare", {
+      original, proposed: reviewTarget, language: current.language,
+    });
+    if (version !== reviewVersion) return;
+    box.replaceChildren();
+    if (!data.groups.length) {
+      box.textContent = "No line changes. Line endings and the final newline are ignored.";
+      return;
+    }
+    box.append(element("strong", "+" + data.added + " added   −" + data.removed + " removed"));
+    if (data.risks.length) {
+      const warnings = element("div", "");
+      warnings.className = "risks";
+      warnings.append(element("strong", "Possible regressions"));
+      for (const risk of data.risks) warnings.append(element("p", risk));
+      box.append(warnings);
+    }
+    for (const edit of data.groups) {
+      const group = element("section", "");
+      const diff = element("div", "");
+      diff.className = "diff";
+      for (const [lines, start, sign] of [
+        [edit.removed, edit.old, "−"], [edit.added, edit.new, "+"],
+      ]) {
+        lines.forEach((line, index) => {
+          const row = element("div", "");
+          row.className = sign === "+" ? "insert" : "remove";
+          row.append(element("span", sign + " " + (start + index)), element("code", line));
+          diff.append(row);
+        });
+      }
+      group.append(diff);
+      for (const reason of edit.reasons) group.append(element("p", reason));
+      const ask = element("button", "Ask why");
+      ask.type = "button";
+      ask.onclick = () => {
+        const draft = "Why is this change needed, and when might it break?\nBefore:\n" +
+          (edit.removed.join("\n").slice(0, 1150) || "(empty)") + "\nAfter:\n" +
+          (edit.added.join("\n").slice(0, 1150) || "(empty)");
+        if (value("message") && !confirm("Replace the unsent follow-up draft?")) return;
+        $("review").close();
+        $("message").value = draft;
+        $("message").focus();
+      };
+      group.append(ask);
+      box.append(group);
+    }
+  } catch (error) {
+    if (!token) {
+      $("error").hidden = false;
+      $("error").textContent = error.message;
+    } else if (version === reviewVersion) box.textContent = error.message;
+  }
+}
