@@ -537,3 +537,26 @@ dialog {
 .diff .insert { border-left: 3px solid black; }
 .diff .insert code { font-weight: bold; }
 #thread button + button { margin-left: 6px; }
+
+.projectActions { display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end; }
+#insights { width:min(870px,95vw); max-height:90vh; padding:clamp(14px,3vw,32px); overscroll-behavior:contain; }
+#insights h2 { margin:0; font-size:24px; }
+#insights h3 { margin:24px 0 10px; }
+#insights p { margin:4px 0 12px; }
+#insights small { display:block; margin-top:8px; }
+#insights details, #exportInsights { margin-top:14px; }
+.metrics { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
+.metrics > div { border:1px solid #ddd; border-radius:10px; padding:12px; font-size:13px; }
+.metrics strong { display:block; font-size:26px; }
+.errorBar { display:grid; grid-template-columns: minmax(100px,30%) 1fr 40px; align-items:center; gap:10px; font-size:14px; margin:6px 0; }
+.errorBar > div { background:#eee; border-radius:5px; }
+.errorBar > div > div { height:8px; background:#171717; border-radius:5px; }
+.errorBar b { text-align:right; }
+#insights table { width:100%; border-collapse:collapse; font-size:14px; }
+#insights th, #insights td { padding:8px 2px; text-align:right; border-bottom:1px solid #ddd; }
+#insights tr > :first-child { text-align:left; }
+@media(max-width:680px) {
+  .metrics { grid-template-columns:repeat(2,1fr); }
+  #insights table { font-size:12px; }
+  .projectActions button { font-size:13px; padding:8px; }
+}

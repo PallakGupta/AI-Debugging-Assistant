@@ -40,6 +40,8 @@ function authMode(create) {
 }
 
 function signOut() {
+  $("insights").close();
+  resetInsights();
   $("review").close();
   clearReview();
   token = "";
@@ -775,3 +777,105 @@ async function requestReview() {
     } else if (version === reviewVersion) box.textContent = error.message;
   }
 }
+
+let insightRows = [];
+function resetInsights() {
+  insightRows = [];
+  $("insightBody").replaceChildren();
+  $("insightProject").textContent = "";
+  $("exportInsights").hidden = true;
+}
+$("exitInsights").onclick = () => $("insights").close();
+$("insights").onclose = resetInsights;
+$("insightsButton").onclick = action(async () => {
+  const id = projectId();
+  const btn = $("insightsButton");
+  btn.textContent = "Loading…";
+  try {
+    const report = id ? await api("/analysis/insights/" + id) : null;
+    resetInsights();
+    $("insightProject").textContent = $("projects").selectedOptions[0].textContent;
+    if (!report?.overall.total) {
+      $("insightBody").append(element("p", "Run your first analysis to see patterns here."));
+    } else {
+      drawInsights(report);
+    }
+    $("insights").showModal();
+    $("insights").scrollTop = 0;
+  } finally {
+    btn.textContent = "Insights";
+  }
+});
+
+function drawInsights(data) {
+  const box = $("insightBody");
+  const overall = data.overall;
+  const rate = (r) => r.rate === null ? "—" : r.rate + "%";
+  const grid = element("div", "");
+  grid.className = "metrics";
+  for (const [title, number, detail] of [
+    ["Saved sessions", overall.total, overall.total - overall.rated + " unrated"],
+    ["Reported success", rate(overall), overall.worked + " of " + overall.rated + " rated fixes"],
+    ["Repeat errors", data.repeated, data.groups + " repeated patterns"],
+    ["Test mismatches", data.mismatches, "Of " + data.checked + " checked examples"],
+  ]) {
+    const card = element("div", "");
+    card.append(element("span", title), element("strong", number), element("small", detail));
+    grid.append(card);
+  }
+  box.append(grid, element("h3", "Frequent errors"));
+  for (const [kind, count] of data.errors) {
+    const line = element("div", "");
+    line.className = "errorBar";
+    const track = element("div", "");
+    const fill = element("div", "");
+    fill.style.width = (count / overall.total * 100) + "%";
+    track.append(fill);
+    line.append(element("span", kind), track, element("b", count));
+    box.append(line);
+  }
+  box.append(element("small", "Each session counts once. A repeat means the same language, error type and message appeared again. It may have a different cause."));
+  const patterns = new Map();
+  for (const row of data.records) {
+    if (!row.pattern) continue;
+    if (!patterns.has(row.pattern)) patterns.set(row.pattern, []);
+    patterns.get(row.pattern).push(row);
+  }
+  if (data.groups) {
+    const details = element("details", "");
+    details.append(element("summary", "View repeated patterns"));
+    for (const [key, rows] of patterns) {
+      if (rows.length < 2) continue;
+      details.append(element("p", "#" + key + " · " + rows[0].error_type + " · " +
+        rows.length + " occurrences · " + rows.filter(r => r.outcome === "failed").length + " reported failures"));
+    }
+    box.append(details);
+  }
+  box.append(element("h3", "Fix feedback by retrieval mode"));
+  const table = element("table", "");
+  function addRow(values, tag) {
+    const tr = table.insertRow();
+    values.forEach(v => tr.append(element(tag, v)));
+  }
+  addRow(["Mode", "Total", "Worked", "Failed", "Success"], "th");
+  for (const [key, title] of [["off","Memory off"],["similarity","Similarity"],["feedback","Feedback"],["unknown","Unknown"]]) {
+    const m = data.modes[key];
+    if (key !== "unknown" || m.total) addRow([title, m.total, m.worked, m.failed, rate(m)], "td");
+  }
+  box.append(table, element("small", "Success uses rated fixes only. A dash means no ratings. The modes may cover different problems, so these rates alone cannot establish which works better."));
+  box.append(element("h3", "Research export"), element("p",
+    "One row per saved session, oldest first. Pattern numbers apply within this export. Code, messages, logs, names and account IDs are excluded."),
+    element("small", "Arithmetic checks use the current verifier. Unchecked examples are excluded from mismatch counts. No code was executed."));
+  insightRows = data.records;
+  $("exportInsights").hidden = false;
+}
+$("exportInsights").onclick = () => {
+  const fields = ["error_type", "pattern", "mode", "retrieval", "outcome", "arithmetic", "elapsed_ms"];
+  const rows = insightRows.map(row => fields.map(k => row[k] ?? "").join(","));
+  const blob = new Blob([[fields.join(","), ...rows].join("\r\n") + "\r\n"], {type:"text/csv;charset=utf-8"});
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = "debugging-insights.csv";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+};

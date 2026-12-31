@@ -28,6 +28,7 @@ from app.schemas.analysis import (
     SessionDetail,
 )
 from app.services.analysis_service import AnalysisService
+from app.services.project_insights import summarize
 
 
 router = APIRouter(
@@ -246,3 +247,25 @@ class SourceInput(BaseModel):
 @router.post("/tools/snippets", response_model=list[str])
 def detect_snippets(request: SourceInput, current_user: User = Depends(get_current_user)):
     return snippets(request.text, request.language)
+
+
+@router.get("/insights/{project_id}")
+def project_insights(
+    project_id: int,
+    response: Response,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    response.headers["Cache-Control"] = "no-store"
+    owner = Project.owner_id == current_user.id
+    if not db.query(Project.id).filter(Project.id == project_id, owner).first():
+        raise HTTPException(404, "Project not found")
+    rows = (
+        db.query(DebugSession.language, DebugSession.stack_trace,
+                 DebugSession.guidance, DebugSession.outcome)
+        .join(Project, Project.id == DebugSession.project_id)
+        .filter(DebugSession.project_id == project_id, owner)
+        .order_by(DebugSession.created_at, DebugSession.id)
+        .yield_per(100)
+    )
+    return summarize(rows)

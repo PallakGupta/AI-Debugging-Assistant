@@ -4,8 +4,8 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>AI Debugging Assistant</title>
-    <link rel="stylesheet" href="/static/style.css?v=108" />
-    <script defer src="/static/script.js?v=108"></script>
+    <link rel="stylesheet" href="/static/style.css?v=115" />
+    <script defer src="/static/script.js?v=115"></script>
   </head>
   <body>
     <header>
@@ -71,7 +71,10 @@
       <section id="workspace" hidden>
         <div class="bar heading">
           <h1>Debug</h1>
-          <button id="newProject">+ New project</button>
+          <div class="projectActions">
+            <button id="insightsButton" type="button">Insights</button>
+            <button id="newProject">+ New project</button>
+          </div>
         </div>
         <div class="layout">
           <aside>
@@ -260,6 +263,15 @@
       <button id="runReview" type="button" hidden>Compare</button>
       <div id="edits" role="status"></div>
       <small>Static review only. Code was not run. Comparisons stay on your server and are not saved.</small>
+    </dialog>
+    <dialog id="insights" aria-labelledby="insightTitle">
+      <div class="bar">
+        <h2 id="insightTitle">Project insights</h2>
+        <button type="button" id="exitInsights">Close</button>
+      </div>
+      <p id="insightProject"></p>
+      <div id="insightBody"></div>
+      <button id="exportInsights" type="button" class="primary" hidden>Download CSV</button>
     </dialog>
   </body>
 </html>
